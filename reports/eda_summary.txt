@@ -1,0 +1,26 @@
+LOAN APPROVAL PREDICTION – EDA SUMMARY
+
+1. Dataset contains 614 loan applications.
+
+2. Loan approval distribution:
+   - Approved: 422
+   - Rejected: 192
+
+3. Missing values were found in:
+   - Gender: 13
+   - Married: 3
+   - Dependents: 15
+   - Self_Employed: 32
+   - LoanAmount: 22
+   - Loan_Amount_Term: 14
+   - Credit_History: 50
+
+4. Visualizations created:
+   - Loan Approval Distribution
+   - Applicant Income Distribution
+   - Loan Amount Distribution
+   - Credit History vs Loan Status
+   - Correlation Heatmap
+
+5. Conclusion:
+   The dataset contains missing values and different numerical and categorical features. These need to be handled before training a machine learning model.
