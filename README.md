@@ -138,8 +138,11 @@ Banks receive thousands of loan applications every day. Manually reviewing each 
 Loan-Approval-Prediction/
 │
 ├── app.py                          # Streamlit web application (3-page dashboard)
-├── requirements.txt                # Python dependencies
+├── requirements.txt                # Python dependencies (version-pinned)
 ├── README.md                       # Project documentation
+│
+├── .streamlit/
+│   └── config.toml                 # Streamlit theme and server configuration
 │
 ├── dataset/
 │   ├── loan_train.csv              # Raw training dataset (614 rows)
@@ -149,11 +152,11 @@ Loan-Approval-Prediction/
 ├── models/
 │   ├── loan_approval_pipeline.pkl  # Full ML pipeline (preprocessor + RF model)
 │   ├── best_loan_model.pkl         # Best Random Forest classifier
-│   ├── preprocessor.pkl            # Fitted ColumnTransformer
 │   ├── best_random_forest.pkl      # Best RF from GridSearchCV
 │   ├── random_forest_model.pkl     # Base Random Forest
 │   ├── xgboost_model.pkl           # XGBoost model
 │   ├── loan_approval_model.pkl     # Logistic Regression model
+│   ├── preprocessor.pkl            # Fitted ColumnTransformer
 │   ├── model_comparison.csv        # All model metrics
 │   └── best_model_info.csv         # Best model summary
 │
@@ -162,9 +165,16 @@ Loan-Approval-Prediction/
 │   ├── day3_pandas_numpy.py        # Pandas and NumPy practice
 │   ├── day4_eda.py                 # Exploratory Data Analysis
 │   ├── day5_preprocessing.py       # Feature engineering and preprocessing
-│   ├── day6_model_training.py      # Logistic Regression training
+│   ├── day6_model_training.py      # First model training (Logistic Regression)
 │   ├── day7_prediction.py          # Prediction on new data
 │   ├── day8_classification.ipynb   # Classification fundamentals (notebook)
+│   ├── day9_logistic_regression.py # Logistic Regression with evaluation
+│   ├── day10_decision_tree.py      # Decision Tree with visualisation
+│   ├── day11_random_forest.py      # Random Forest with feature importance
+│   ├── day12_xgboost.py            # XGBoost classifier
+│   ├── day13_model_comparison.py   # All 4 models side-by-side comparison
+│   ├── day14_gridsearch_tuning.py  # GridSearchCV hyperparameter tuning
+│   ├── day15_confusion_matrix_roc.py # Confusion matrix and ROC curve
 │   ├── day16_feature_importance_explainability.py  # Feature importance + SHAP
 │   ├── day21_ml_pipeline.py        # Complete ML pipeline assembly
 │   ├── model_evaluation_results.csv
@@ -176,6 +186,9 @@ Loan-Approval-Prediction/
 │
 ├── reports/
 │   ├── feature_importance_chart.png  # Top 10 features bar chart
+│   ├── model_comparison_chart.png    # All 4 models comparison bar chart
+│   ├── confusion_matrix_roc.png      # Confusion matrix heatmap + ROC curve
+│   ├── model_comparison_full.csv     # Detailed model comparison with ROC-AUC
 │   ├── correlation_heatmap.png
 │   ├── income_distribution.png
 │   ├── loan_amount_distribution.png
@@ -415,6 +428,56 @@ python -m streamlit run app.py
 
 Opens at `http://localhost:8501`
 
+> ⚠️ **Note for Windows users:** If `streamlit run app.py` gives an Application Control error,
+> use `python -m streamlit run app.py` instead. This bypasses the `.exe` restriction on
+> managed/corporate Windows machines.
+
+---
+
+## 🖼️ Application Screenshots
+
+### 🔍 Predict Page — Loan Approved
+The prediction form with all 11 input fields organised into Personal, Financial and Property sections. After clicking **Predict Loan Approval**, the result is shown as a green banner for Approved or red for Rejected.
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  🏦 Loan Approval Prediction                            │
+│  ─────────────────────────────────────────────────────  │
+│  👤 Personal Information                                │
+│  [Gender ▼]  [Married ▼]  [Dependents ▼]               │
+│  [Education ▼]  [Self Employed ▼]                       │
+│                                                         │
+│  💰 Financial Information                               │
+│  [Income  5000]  [Co-Income  0]                         │
+│  [Loan ₹150K]  [Term 360mo]  [Credit ✅]                │
+│                                                         │
+│  🏠 Property Information                                │
+│  🏙️ Urban  🏘️ Semiurban  🌾 Rural                      │
+│  [Property Area ▼]                                      │
+│                                                         │
+│  ┌──────────────────────────────────────┐               │
+│  │   🔍  Predict Loan Approval          │               │
+│  └──────────────────────────────────────┘               │
+│                                                         │
+│  ╔═══════════════════════════════════════╗              │
+│  ║  ✅  Loan APPROVED                    ║  (green)     │
+│  ╚═══════════════════════════════════════╝              │
+│                                                         │
+│  Approval: 65.7% ████████████░░░░░  Rejection: 34.3%   │
+└─────────────────────────────────────────────────────────┘
+```
+
+### 📊 Model Performance Page
+Displays four metric tiles (Accuracy, F1, Recall, Precision), a full 4-model comparison table, and a bar chart of the top 10 feature importances.
+
+### ℹ️ About Page
+Project overview, 5-step ML pipeline flow diagram, input feature reference card, and dataset statistics.
+
+> 📸 **To add real screenshots:** Run the app with `python -m streamlit run app.py`,
+> take screenshots of each page, save them as `reports/screenshot_predict.png`,
+> `reports/screenshot_performance.png`, `reports/screenshot_about.png`,
+> then update this section with `![Predict Page](reports/screenshot_predict.png)`.
+
 ---
 
 ## 💻 Installation Instructions
@@ -452,12 +515,18 @@ pip install -r requirements.txt
 ### `requirements.txt` contents
 
 ```
-pandas
-numpy
+pandas==2.3.3
+numpy==2.4.3
 matplotlib
 seaborn
-scikit-learn
+scikit-learn==1.8.0
+xgboost
 jupyter
+notebook
+streamlit==1.55.0
+joblib==1.5.3
+shap
+```
 notebook
 streamlit
 joblib

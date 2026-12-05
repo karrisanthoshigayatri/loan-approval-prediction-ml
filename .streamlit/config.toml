@@ -1,9 +1,30 @@
 [theme]
-primaryColor       = "#2563eb"
-backgroundColor    = "#f0f4f8"
+# Primary brand colour — matches the navy/blue used in app.py CSS
+primaryColor         = "#2563eb"
+
+# Light background that matches the app's card style
+backgroundColor      = "#f0f4f8"
+
+# Card and sidebar secondary background
 secondaryBackgroundColor = "#ffffff"
-textColor          = "#1e3a5f"
-font               = "sans serif"
+
+# Body text colour
+textColor            = "#1e3a5f"
+
+# Font — matches a clean professional look
+font                 = "sans serif"
 
 [server]
-headless = true
+# Prevents the browser from opening automatically when you run the app
+# (useful on managed/corporate machines)
+headless             = true
+
+# Default port
+port                 = 8501
+
+# Allow connections from the local machine only
+address              = "localhost"
+
+[browser]
+# Disables the "Hey, do you want to report a bug?" menu
+gatherUsageStats     = false
