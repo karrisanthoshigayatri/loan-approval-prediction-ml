@@ -1,315 +1,317 @@
 # =============================================================================
-# Loan Approval Prediction System - Streamlit Web Application
+# Loan Approval Prediction System  —  Professional Streamlit Dashboard
 # =============================================================================
-#
-# WHAT THIS FILE DOES (Beginner Explanation):
-#   This is the main web application file. When you run it with Streamlit,
-#   it opens a webpage in your browser where anyone can fill in their loan
-#   application details and instantly see if the loan would be APPROVED or
-#   REJECTED — using the trained Random Forest machine learning model.
-#
-# HOW TO RUN THIS APP:
-#   1. Open a terminal in VS Code
-#   2. Make sure you are inside the project folder:
-#          cd "Loan-Approval-Prediction"
-#   3. Activate your virtual environment:
-#          .venv\Scripts\activate
-#   4. Run the app:
-#          streamlit run app.py
-#   5. A browser tab will open automatically at http://localhost:8501
-#
+# HOW TO RUN:
+#   python -m streamlit run app.py
 # =============================================================================
 
-# --- IMPORTS ------------------------------------------------------------------
-# streamlit  : builds the webpage (buttons, dropdowns, inputs, etc.)
-# pandas     : organises the applicant data into a table row before predicting
-# joblib     : loads the saved trained model from disk
-# pathlib    : finds file paths that work on any operating system
-# numpy      : used for reading the prediction probability number
+import joblib
+import numpy as np
+import pandas as pd
+import streamlit as st
+from pathlib import Path
 
-import streamlit as st   # the web app framework
-import pandas as pd      # for creating the input data table
-import joblib            # for loading the saved model file
-import numpy as np       # for working with the probability array
-from pathlib import Path  # for building file paths reliably
-
-# =============================================================================
-# STEP 1 — PAGE CONFIGURATION
-# This must be the VERY FIRST Streamlit command in the file.
-# It sets the browser tab title, icon, and page layout.
-# =============================================================================
+# ── Page config (must be first Streamlit call) ────────────────────────────────
 st.set_page_config(
     page_title="Loan Approval Prediction",
     page_icon="🏦",
-    layout="centered",         # centres content on the page
-    initial_sidebar_state="collapsed",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-# =============================================================================
-# STEP 2 — LOAD THE TRAINED MODEL
-# We use @st.cache_resource so the model is loaded only ONCE when the app
-# starts, not every time someone clicks the Predict button. This makes the
-# app much faster.
-# =============================================================================
+# ── Custom CSS ────────────────────────────────────────────────────────────────
+st.markdown("""
+<style>
+/* ---- global ---- */
+[data-testid="stAppViewContainer"] {background: #f0f4f8;}
+[data-testid="stSidebar"]          {background: #1a2b4a;}
+[data-testid="stSidebar"] * {color: #e8edf5 !important;}
 
+/* ---- sidebar nav buttons ---- */
+.nav-btn {
+    display: block; width: 100%; padding: 10px 16px; margin: 4px 0;
+    background: rgba(255,255,255,0.08); border: none; border-radius: 8px;
+    color: #e8edf5 !important; font-size: 15px; text-align: left;
+    cursor: pointer; transition: background 0.2s;
+}
+.nav-btn:hover {background: rgba(255,255,255,0.18);}
+
+/* ---- cards ---- */
+.card {
+    background: #ffffff; border-radius: 14px;
+    padding: 24px 28px; margin-bottom: 18px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+}
+.card-blue  {border-left: 5px solid #2563eb;}
+.card-green {border-left: 5px solid #16a34a;}
+.card-red   {border-left: 5px solid #dc2626;}
+.card-gold  {border-left: 5px solid #d97706;}
+
+/* ---- result banners ---- */
+.result-approved {
+    background: linear-gradient(135deg,#16a34a,#15803d);
+    color:#fff; border-radius:14px; padding:28px 32px;
+    text-align:center; margin:12px 0;
+    box-shadow: 0 4px 18px rgba(22,163,74,0.35);
+}
+.result-rejected {
+    background: linear-gradient(135deg,#dc2626,#b91c1c);
+    color:#fff; border-radius:14px; padding:28px 32px;
+    text-align:center; margin:12px 0;
+    box-shadow: 0 4px 18px rgba(220,38,38,0.35);
+}
+.result-approved h1, .result-rejected h1 {
+    font-size:2.4rem; font-weight:800; margin:0 0 6px 0; color:#fff;
+}
+.result-approved p, .result-rejected p {
+    font-size:1.05rem; margin:0; opacity:0.92; color:#fff;
+}
+
+/* ---- metric tiles ---- */
+.metric-tile {
+    background:#fff; border-radius:12px; padding:18px 20px;
+    text-align:center; box-shadow:0 2px 8px rgba(0,0,0,0.06);
+}
+.metric-tile .val {font-size:1.9rem; font-weight:700; color:#1e3a5f;}
+.metric-tile .lbl {font-size:0.82rem; color:#64748b; margin-top:2px;}
+
+/* ---- section headings ---- */
+.sec-head {
+    font-size:1.15rem; font-weight:700; color:#1e3a5f;
+    padding-bottom:6px; border-bottom:2px solid #e2e8f0; margin-bottom:14px;
+}
+
+/* ---- probability bar labels ---- */
+.prob-row {display:flex; justify-content:space-between; margin-bottom:4px;}
+.prob-label {font-size:0.9rem; color:#374151; font-weight:600;}
+.prob-pct   {font-size:0.9rem; color:#374151;}
+
+/* ---- performance table ---- */
+.perf-table th {background:#1a2b4a !important; color:#fff !important;}
+</style>
+""", unsafe_allow_html=True)
+
+
+# ── Model loader ──────────────────────────────────────────────────────────────
 @st.cache_resource
-def load_model():
-    """
-    Loads the full ML pipeline saved during Day 21.
-    The pipeline contains:
-      - preprocessor  : handles missing values + one-hot encoding
-      - feature_names : restores column names after encoding
-      - classifier    : Random Forest model (300 trees, max_depth=10)
-    Returns the pipeline object, or None if the file is not found.
-    """
-    # Build the path to the model file
-    # Path(__file__) = location of this app.py file
-    # .parent        = the folder containing app.py (project root)
-    model_path = Path(__file__).parent / "models" / "loan_approval_pipeline.pkl"
-
-    if not model_path.exists():
-        return None, str(model_path)
-
-    pipeline = joblib.load(model_path)
-    return pipeline, None
+def load_pipeline():
+    path = Path(__file__).parent / "models" / "loan_approval_pipeline.pkl"
+    if not path.exists():
+        return None, str(path)
+    try:
+        return joblib.load(path), None
+    except Exception as exc:
+        return None, str(exc)
 
 
-# Load the model when the app starts
-pipeline, load_error = load_model()
+pipeline, load_error = load_pipeline()
 
-# =============================================================================
-# STEP 3 — APP HEADER
-# =============================================================================
 
-# App title with emoji
-st.title("🏦 Loan Approval Prediction System")
+# ═══════════════════════════════════════════════════════════════════════════════
+# SIDEBAR
+# ═══════════════════════════════════════════════════════════════════════════════
+with st.sidebar:
+    st.markdown("""
+    <div style='text-align:center; padding:20px 0 10px 0;'>
+        <div style='font-size:3rem;'>🏦</div>
+        <div style='font-size:1.2rem; font-weight:700; color:#e8edf5;
+                    margin-top:6px;'>Loan Approval</div>
+        <div style='font-size:0.82rem; color:#94a3b8;'>Prediction System</div>
+    </div>
+    """, unsafe_allow_html=True)
 
-# Subtitle
-st.markdown(
-    "### Powered by Machine Learning (Random Forest · 82.83% accuracy)"
-)
+    st.markdown("<hr style='border-color:rgba(255,255,255,0.15); margin:10px 0 16px 0;'>",
+                unsafe_allow_html=True)
 
-# Horizontal divider line
-st.divider()
+    page = st.radio(
+        "Navigation",
+        options=["🔍  Predict", "📊  Model Performance", "ℹ️  About"],
+        label_visibility="collapsed",
+    )
 
-# Short project introduction
-st.markdown(
-    """
-    **Welcome!** Fill in the applicant details below and click
-    **Predict Loan Approval** to instantly find out whether the loan
-    application would be **✅ Approved** or **❌ Rejected**.
+    st.markdown("<hr style='border-color:rgba(255,255,255,0.15); margin:16px 0 14px 0;'>",
+                unsafe_allow_html=True)
 
-    > 📌 This system uses a Random Forest model trained on real loan data.
-    > It considers credit history, income, loan amount, and other factors
-    > to make its prediction.
-    """
-)
+    # Quick stats in sidebar
+    st.markdown("<div style='font-size:0.78rem; color:#94a3b8; text-transform:uppercase; "
+                "letter-spacing:1px; margin-bottom:10px;'>Model Info</div>",
+                unsafe_allow_html=True)
 
-st.divider()
+    for label, value in [
+        ("Algorithm",   "Random Forest"),
+        ("Trees",       "300"),
+        ("Max Depth",   "10"),
+        ("Accuracy",    "81.30%"),
+        ("Features",    "11 inputs → 20"),
+    ]:
+        st.markdown(f"""
+        <div style='display:flex; justify-content:space-between;
+                    padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.07);'>
+            <span style='font-size:0.83rem; color:#94a3b8;'>{label}</span>
+            <span style='font-size:0.83rem; font-weight:600; color:#e2e8f0;'>{value}</span>
+        </div>""", unsafe_allow_html=True)
 
-# =============================================================================
-# STEP 4 — SHOW AN ERROR IF THE MODEL FILE IS MISSING
-# This protects the user from a confusing crash and gives clear instructions.
-# =============================================================================
+    st.markdown("<div style='margin-top:24px; font-size:0.75rem; color:#64748b; "
+                "text-align:center;'>Built with Streamlit 🎈</div>",
+                unsafe_allow_html=True)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PAGES
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# ── Error guard ───────────────────────────────────────────────────────────────
 if pipeline is None:
-    st.error(
-        f"❌ **Model file not found.**\n\n"
-        f"Expected location: `{load_error}`\n\n"
-        "Please make sure `models/loan_approval_pipeline.pkl` exists in the "
-        "project folder. Run `notebooks/day21_ml_pipeline.py` first to "
-        "generate it."
-    )
-    st.stop()   # stop rendering the rest of the page
+    st.error(f"❌ **Model not found:** `{load_error}`\n\n"
+             "Run `notebooks/day21_ml_pipeline.py` to generate the model file.")
+    st.stop()
 
-# =============================================================================
-# STEP 5 — INPUT FORM
-# We use st.form so ALL inputs are submitted together when the button is
-# clicked. This avoids the page re-running every time a dropdown changes.
-#
-# The input fields exactly match the 11 raw features the pipeline expects:
-#   Gender, Married, Dependents, Education, Self_Employed,
-#   ApplicantIncome, CoapplicantIncome, LoanAmount,
-#   Loan_Amount_Term, Credit_History, Property_Area
-# =============================================================================
 
-st.subheader("📋 Applicant Details")
-st.markdown("*Please fill in all fields before clicking Predict.*")
+# ─────────────────────────────────────────────────────────────────────────────
+# PAGE 1 — PREDICT
+# ─────────────────────────────────────────────────────────────────────────────
+if "🔍" in page:
 
-with st.form(key="loan_form"):
+    # Header
+    st.markdown("""
+    <div style='background:linear-gradient(135deg,#1a2b4a,#2563eb);
+                border-radius:16px; padding:28px 32px; margin-bottom:24px;
+                box-shadow:0 4px 20px rgba(37,99,235,0.3);'>
+        <h1 style='color:#fff; margin:0; font-size:2rem;'>
+            🏦 Loan Approval Prediction
+        </h1>
+        <p style='color:#93c5fd; margin:8px 0 0 0; font-size:1rem;'>
+            Fill in the applicant details below and click <strong>Predict</strong>
+            to get an instant decision powered by Machine Learning.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    # --- Row 1: Personal Information ---
-    st.markdown("#### 👤 Personal Information")
+    # ── Input form ────────────────────────────────────────────────────────────
+    with st.form("loan_form"):
 
-    col1, col2 = st.columns(2)   # two side-by-side columns
+        # ── Section 1: Personal Information ──────────────────────────────────
+        st.markdown('<div class="card card-blue">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">👤 Personal Information</div>',
+                    unsafe_allow_html=True)
 
-    with col1:
-        # GENDER
-        # selectbox = dropdown menu
-        gender = st.selectbox(
-            label="Gender",
-            options=["Male", "Female"],
-            help="Select the applicant's gender."
-        )
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            gender = st.selectbox("Gender", ["Male", "Female"],
+                                  help="Applicant's gender")
+        with c2:
+            married = st.selectbox("Marital Status", ["Yes", "No"],
+                                   help="Is the applicant married?")
+        with c3:
+            dependents = st.selectbox("Dependents", ["0", "1", "2", "3+"],
+                                      help="Number of financial dependents")
 
-        # EDUCATION
-        education = st.selectbox(
-            label="Education",
-            options=["Graduate", "Not Graduate"],
-            help="Highest education level of the applicant."
-        )
+        c4, c5 = st.columns(2)
+        with c4:
+            education = st.selectbox("Education", ["Graduate", "Not Graduate"],
+                                     help="Highest education level")
+        with c5:
+            self_employed = st.selectbox("Self Employed", ["No", "Yes"],
+                                         help="Is the applicant self-employed?")
+        st.markdown('</div>', unsafe_allow_html=True)
 
-        # DEPENDENTS
-        # Number of family members who depend on the applicant financially
-        dependents = st.selectbox(
-            label="Dependents",
-            options=["0", "1", "2", "3+"],
-            help="Number of people financially dependent on the applicant."
-        )
+        # ── Section 2: Financial Information ─────────────────────────────────
+        st.markdown('<div class="card card-gold">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">💰 Financial Information</div>',
+                    unsafe_allow_html=True)
 
-    with col2:
-        # MARRIED
-        married = st.selectbox(
-            label="Married",
-            options=["Yes", "No"],
-            help="Marital status of the applicant."
-        )
+        f1, f2 = st.columns(2)
+        with f1:
+            applicant_income = st.number_input(
+                "Applicant Income (₹/month)",
+                min_value=0, max_value=1_000_000, value=5000, step=500,
+                help="Monthly income of the main applicant")
+        with f2:
+            coapplicant_income = st.number_input(
+                "Co-Applicant Income (₹/month)",
+                min_value=0, max_value=500_000, value=0, step=500,
+                help="Monthly income of co-applicant. Enter 0 if none.")
 
-        # SELF EMPLOYED
-        self_employed = st.selectbox(
-            label="Self Employed",
-            options=["No", "Yes"],
-            help="Is the applicant self-employed?"
-        )
+        f3, f4, f5 = st.columns(3)
+        with f3:
+            loan_amount = st.number_input(
+                "Loan Amount (₹ thousands)",
+                min_value=1, max_value=10_000, value=150, step=10,
+                help="Total loan requested in thousands. 150 = ₹1,50,000")
+        with f4:
+            loan_amount_term = st.selectbox(
+                "Loan Term (months)",
+                [360, 180, 480, 300, 240, 120, 84, 60, 36, 12],
+                help="Repayment period. 360 = 30 years")
+        with f5:
+            credit_history = st.selectbox(
+                "Credit History",
+                [1.0, 0.0],
+                format_func=lambda x: "✅ Good (cleared debts)" if x == 1.0
+                                       else "❌ Poor (pending debts)",
+                help="Most important feature — has the applicant cleared past debts?")
+        st.markdown('</div>', unsafe_allow_html=True)
 
-        # PROPERTY AREA
-        # Where the property being purchased is located
+        # ── Section 3: Property Information ──────────────────────────────────
+        st.markdown('<div class="card card-blue">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">🏠 Property Information</div>',
+                    unsafe_allow_html=True)
+
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            st.markdown("""
+            <div style='background:#eff6ff; border-radius:10px; padding:14px 16px;
+                        border:2px solid #bfdbfe; text-align:center;'>
+                <div style='font-size:1.8rem;'>🏙️</div>
+                <div style='font-weight:700; color:#1e3a5f; font-size:0.95rem;'>Urban</div>
+                <div style='font-size:0.78rem; color:#64748b;'>City centre</div>
+            </div>""", unsafe_allow_html=True)
+        with p2:
+            st.markdown("""
+            <div style='background:#fefce8; border-radius:10px; padding:14px 16px;
+                        border:2px solid #fde68a; text-align:center;'>
+                <div style='font-size:1.8rem;'>🏘️</div>
+                <div style='font-weight:700; color:#1e3a5f; font-size:0.95rem;'>Semiurban</div>
+                <div style='font-size:0.78rem; color:#64748b;'>City outskirts</div>
+            </div>""", unsafe_allow_html=True)
+        with p3:
+            st.markdown("""
+            <div style='background:#f0fdf4; border-radius:10px; padding:14px 16px;
+                        border:2px solid #bbf7d0; text-align:center;'>
+                <div style='font-size:1.8rem;'>🌾</div>
+                <div style='font-weight:700; color:#1e3a5f; font-size:0.95rem;'>Rural</div>
+                <div style='font-size:0.78rem; color:#64748b;'>Countryside</div>
+            </div>""", unsafe_allow_html=True)
+
         property_area = st.selectbox(
-            label="Property Area",
-            options=["Urban", "Semiurban", "Rural"],
-            help=(
-                "Urban = city centre  |  "
-                "Semiurban = outskirts  |  "
-                "Rural = countryside"
-            )
+            "Select Property Area",
+            ["Urban", "Semiurban", "Rural"],
+            help="Location of the property being purchased")
+        st.markdown('</div>', unsafe_allow_html=True)
+
+        # ── Submit button ─────────────────────────────────────────────────────
+        st.markdown("<br>", unsafe_allow_html=True)
+        submitted = st.form_submit_button(
+            "🔍  Predict Loan Approval",
+            use_container_width=True,
+            type="primary",
         )
 
-    st.markdown("---")
+    # ── Validation & Prediction ───────────────────────────────────────────────
+    if submitted:
+        errors = []
+        if applicant_income == 0 and coapplicant_income == 0:
+            errors.append("Both incomes are ₹0 — at least one must be greater than zero.")
+        if loan_amount <= 0:
+            errors.append("Loan Amount must be greater than 0.")
 
-    # --- Row 2: Financial Information ---
-    st.markdown("#### 💰 Financial Information")
+        if errors:
+            for e in errors:
+                st.warning(f"⚠️ {e}")
+            st.stop()
 
-    col3, col4 = st.columns(2)
-
-    with col3:
-        # APPLICANT INCOME (monthly, in rupees)
-        # min_value ensures negative numbers are blocked
-        applicant_income = st.number_input(
-            label="Applicant Income (₹ per month)",
-            min_value=0,
-            max_value=1_000_000,
-            value=5000,
-            step=500,
-            help=(
-                "Monthly income of the main applicant in rupees. "
-                "Typical range: ₹1,000 – ₹1,00,000."
-            )
-        )
-
-        # LOAN AMOUNT (in thousands of rupees)
-        loan_amount = st.number_input(
-            label="Loan Amount (₹ thousands)",
-            min_value=1,
-            max_value=10_000,
-            value=150,
-            step=10,
-            help=(
-                "Total loan amount requested, in thousands of rupees. "
-                "Example: enter 150 for ₹1,50,000."
-            )
-        )
-
-        # CREDIT HISTORY
-        # 1.0 = applicant has cleared past debts (good credit)
-        # 0.0 = applicant has NOT cleared past debts (bad credit)
-        credit_history = st.selectbox(
-            label="Credit History",
-            options=[1.0, 0.0],
-            format_func=lambda x: "✅ Has cleared debts (1.0)" if x == 1.0
-                                   else "❌ Has NOT cleared debts (0.0)",
-            help=(
-                "Credit History = 1.0 means the applicant has a good "
-                "repayment record. This is the MOST important feature."
-            )
-        )
-
-    with col4:
-        # CO-APPLICANT INCOME (monthly, in rupees)
-        # Can be 0 if applying alone
-        coapplicant_income = st.number_input(
-            label="Co-Applicant Income (₹ per month)",
-            min_value=0,
-            max_value=500_000,
-            value=0,
-            step=500,
-            help=(
-                "Monthly income of the co-applicant (e.g. spouse). "
-                "Enter 0 if applying alone."
-            )
-        )
-
-        # LOAN AMOUNT TERM (in months)
-        loan_amount_term = st.selectbox(
-            label="Loan Amount Term (months)",
-            options=[360, 180, 480, 300, 240, 120, 84, 60, 36, 12],
-            help=(
-                "Repayment period in months. "
-                "360 months = 30 years (most common)."
-            )
-        )
-
-    st.markdown("---")
-
-    # --- SUBMIT BUTTON ---
-    # This is the button the user clicks to get the prediction.
-    # form_submit_button returns True when clicked.
-    submitted = st.form_submit_button(
-        label="🔍 Predict Loan Approval",
-        use_container_width=True,   # button spans the full width
-        type="primary",             # blue filled button
-    )
-
-# =============================================================================
-# STEP 6 — INPUT VALIDATION
-# Before we pass data to the model, we check that the numbers make sense.
-# If something looks wrong, we show a warning and stop — no prediction.
-# =============================================================================
-
-if submitted:
-
-    errors = []   # collect all problems, then show them all at once
-
-    if applicant_income == 0 and coapplicant_income == 0:
-        errors.append(
-            "⚠️ Both Applicant Income and Co-Applicant Income are ₹0. "
-            "At least one must be greater than zero."
-        )
-
-    if loan_amount <= 0:
-        errors.append("⚠️ Loan Amount must be greater than 0.")
-
-    if errors:
-        for msg in errors:
-            st.warning(msg)
-        st.stop()
-
-    # =========================================================================
-    # STEP 7 — BUILD THE INPUT DATAFRAME
-    # The pipeline expects a pandas DataFrame with EXACTLY these column names
-    # in this exact order (confirmed from day21_pipeline_info.json).
-    # =========================================================================
-
-    input_data = pd.DataFrame(
-        [{
+        # Build input DataFrame — column order must match pipeline exactly
+        input_df = pd.DataFrame([{
             "Gender"            : gender,
             "Married"           : married,
             "Dependents"        : dependents,
@@ -321,134 +323,369 @@ if submitted:
             "Loan_Amount_Term"  : float(loan_amount_term),
             "Credit_History"    : float(credit_history),
             "Property_Area"     : property_area,
-        }]
-    )
+        }])
 
-    # =========================================================================
-    # STEP 8 — MAKE THE PREDICTION
-    # pipeline.predict()       → returns 0 (Rejected) or 1 (Approved)
-    # pipeline.predict_proba() → returns probability for each class
-    #                            [[prob_rejected, prob_approved]]
-    # =========================================================================
+        try:
+            prediction    = pipeline.predict(input_df)[0]
+            probabilities = pipeline.predict_proba(input_df)[0]
+            prob_approved = float(probabilities[1])
+            prob_rejected = float(probabilities[0])
+        except Exception as exc:
+            st.error(f"❌ Prediction error: `{exc}`")
+            st.stop()
 
-    try:
-        prediction     = pipeline.predict(input_data)[0]          # 0 or 1
-        probabilities  = pipeline.predict_proba(input_data)[0]    # [p0, p1]
-        prob_approved  = probabilities[1]                          # P(Approved)
-        prob_rejected  = probabilities[0]                          # P(Rejected)
+        st.markdown("<br>", unsafe_allow_html=True)
+        st.markdown("---")
 
-    except Exception as e:
-        st.error(
-            f"❌ Prediction failed. The model raised an error:\n\n`{e}`\n\n"
-            "Please check that the model file is valid and re-run "
-            "`notebooks/day21_ml_pipeline.py` if needed."
-        )
-        st.stop()
+        # ── Result banner ─────────────────────────────────────────────────────
+        if prediction == 1:
+            st.markdown(f"""
+            <div class='result-approved'>
+                <h1>✅ Loan APPROVED</h1>
+                <p>Congratulations! Based on the provided details, this application
+                   qualifies for the loan.</p>
+            </div>""", unsafe_allow_html=True)
+        else:
+            st.markdown(f"""
+            <div class='result-rejected'>
+                <h1>❌ Loan REJECTED</h1>
+                <p>Based on the provided details, this application does not qualify
+                   for the loan at this time.</p>
+            </div>""", unsafe_allow_html=True)
 
-    # =========================================================================
-    # STEP 9 — DISPLAY THE RESULT
-    # =========================================================================
+        st.markdown("<br>", unsafe_allow_html=True)
 
-    st.divider()
-    st.subheader("📊 Prediction Result")
+        # ── Probability & confidence columns ──────────────────────────────────
+        left, right = st.columns([3, 2])
 
-    if prediction == 1:
-        # --- APPROVED ---
-        st.success("## ✅ Loan APPROVED")
-        st.markdown(
-            "The model predicts that this applicant **qualifies** for the loan "
-            "based on the provided details."
-        )
-    else:
-        # --- REJECTED ---
-        st.error("## ❌ Loan REJECTED")
-        st.markdown(
-            "The model predicts that this applicant **does not qualify** for "
-            "the loan based on the provided details."
-        )
+        with left:
+            st.markdown('<div class="card">', unsafe_allow_html=True)
+            st.markdown('<div class="sec-head">📈 Prediction Confidence</div>',
+                        unsafe_allow_html=True)
 
-    # =========================================================================
-    # STEP 10 — DISPLAY PREDICTION PROBABILITIES
-    # The probability tells us HOW CONFIDENT the model is.
-    # 95% approved = very confident. 55% approved = not very sure.
-    # =========================================================================
+            # Approval bar
+            st.markdown(f"""
+            <div class='prob-row'>
+                <span class='prob-label'>✅ Approval Probability</span>
+                <span class='prob-pct'>{prob_approved*100:.1f}%</span>
+            </div>""", unsafe_allow_html=True)
+            st.progress(prob_approved)
 
-    st.markdown("#### 📈 Prediction Confidence")
+            st.markdown("<br>", unsafe_allow_html=True)
 
-    col_a, col_b = st.columns(2)
+            # Rejection bar
+            st.markdown(f"""
+            <div class='prob-row'>
+                <span class='prob-label'>❌ Rejection Probability</span>
+                <span class='prob-pct'>{prob_rejected*100:.1f}%</span>
+            </div>""", unsafe_allow_html=True)
+            st.progress(prob_rejected)
 
-    with col_a:
-        st.metric(
-            label="✅ Probability of Approval",
-            value=f"{prob_approved * 100:.1f}%",
-        )
+            st.markdown("<br>", unsafe_allow_html=True)
 
-    with col_b:
-        st.metric(
-            label="❌ Probability of Rejection",
-            value=f"{prob_rejected * 100:.1f}%",
-        )
+            # Confidence message
+            if prob_approved >= 0.80:
+                msg = "🟢 **High confidence** — the model is very sure about this approval."
+                bg  = "#dcfce7"
+            elif prob_approved >= 0.60:
+                msg = "🟡 **Medium confidence** — leans towards approval."
+                bg  = "#fef9c3"
+            elif prob_approved >= 0.40:
+                msg = "🟠 **Borderline** — small changes could flip the decision."
+                bg  = "#ffedd5"
+            else:
+                msg = "🔴 **High confidence** — the model is very sure about this rejection."
+                bg  = "#fee2e2"
 
-    # Progress bar — visual representation of approval probability
-    st.markdown("**Approval probability bar:**")
-    st.progress(
-        float(prob_approved),
-        text=f"{prob_approved * 100:.1f}% chance of approval"
-    )
+            st.markdown(f"""
+            <div style='background:{bg}; border-radius:10px; padding:12px 16px;'>
+                {msg}
+            </div>""", unsafe_allow_html=True)
+            st.markdown('</div>', unsafe_allow_html=True)
 
-    # Confidence interpretation
-    if prob_approved >= 0.80:
-        confidence_msg = "🟢 **High confidence** — the model is very sure about this approval."
-    elif prob_approved >= 0.60:
-        confidence_msg = "🟡 **Medium confidence** — the model leans towards approval but is not certain."
-    elif prob_approved >= 0.40:
-        confidence_msg = "🟠 **Low confidence** — the prediction is borderline. Small changes could flip it."
-    else:
-        confidence_msg = "🔴 **High confidence** — the model is very sure about this rejection."
+        with right:
+            st.markdown('<div class="card">', unsafe_allow_html=True)
+            st.markdown('<div class="sec-head">📋 Application Summary</div>',
+                        unsafe_allow_html=True)
 
-    st.info(confidence_msg)
+            summary_rows = [
+                ("Gender",          gender),
+                ("Married",         married),
+                ("Dependents",      dependents),
+                ("Education",       education),
+                ("Self Employed",   self_employed),
+                ("Property Area",   property_area),
+                ("Credit History",  "Good ✅" if credit_history == 1.0 else "Poor ❌"),
+                ("App. Income",     f"₹{applicant_income:,}"),
+                ("Co-App. Income",  f"₹{coapplicant_income:,}"),
+                ("Loan Amount",     f"₹{loan_amount*1000:,}"),
+                ("Loan Term",       f"{loan_amount_term} months"),
+            ]
+            for field, value in summary_rows:
+                st.markdown(f"""
+                <div style='display:flex; justify-content:space-between;
+                            padding:5px 0;
+                            border-bottom:1px solid #f1f5f9; font-size:0.85rem;'>
+                    <span style='color:#64748b;'>{field}</span>
+                    <span style='font-weight:600; color:#1e3a5f;'>{value}</span>
+                </div>""", unsafe_allow_html=True)
+            st.markdown('</div>', unsafe_allow_html=True)
 
-    # =========================================================================
-    # STEP 11 — SHOW APPLICANT SUMMARY TABLE
-    # Shows the user exactly what data was sent to the model,
-    # so they can verify no input was misread.
-    # =========================================================================
 
-    st.markdown("#### 📋 Applicant Summary (data sent to the model)")
+# ─────────────────────────────────────────────────────────────────────────────
+# PAGE 2 — MODEL PERFORMANCE
+# ─────────────────────────────────────────────────────────────────────────────
+elif "📊" in page:
 
-    summary_df = pd.DataFrame({
-        "Field"  : [
-            "Gender", "Married", "Dependents", "Education",
-            "Self Employed", "Property Area",
-            "Applicant Income", "Co-Applicant Income",
-            "Loan Amount", "Loan Term", "Credit History"
-        ],
-        "Value"  : [
-            gender, married, dependents, education,
-            self_employed, property_area,
-            f"₹{applicant_income:,}/month",
-            f"₹{coapplicant_income:,}/month",
-            f"₹{loan_amount * 1000:,}",
-            f"{loan_amount_term} months",
-            "Good (1.0)" if credit_history == 1.0 else "Poor (0.0)"
-        ]
-    })
-
-    st.dataframe(summary_df, use_container_width=True, hide_index=True)
-
-# =============================================================================
-# STEP 12 — FOOTER
-# =============================================================================
-
-st.divider()
-st.markdown(
-    """
-    <div style='text-align: center; color: grey; font-size: 13px;'>
-        Loan Approval Prediction System &nbsp;|&nbsp;
-        Random Forest Classifier &nbsp;|&nbsp;
-        Best Accuracy: 82.83% &nbsp;|&nbsp;
-        Built with Streamlit 🎈
+    st.markdown("""
+    <div style='background:linear-gradient(135deg,#1a2b4a,#2563eb);
+                border-radius:16px; padding:28px 32px; margin-bottom:24px;'>
+        <h1 style='color:#fff; margin:0; font-size:2rem;'>📊 Model Performance</h1>
+        <p style='color:#93c5fd; margin:8px 0 0 0;'>
+            Comparison of all trained models and key evaluation metrics.
+        </p>
     </div>
-    """,
-    unsafe_allow_html=True,
-)
+    """, unsafe_allow_html=True)
+
+    # ── Top metric tiles ──────────────────────────────────────────────────────
+    m1, m2, m3, m4 = st.columns(4)
+    tiles = [
+        ("81.30%", "Best Accuracy",   "#2563eb"),
+        ("88.11%", "Best F1 Score",   "#16a34a"),
+        ("92.65%", "Best Recall",     "#d97706"),
+        ("84.00%", "Best Precision",  "#7c3aed"),
+    ]
+    for col, (val, lbl, color) in zip([m1, m2, m3, m4], tiles):
+        with col:
+            st.markdown(f"""
+            <div class='metric-tile' style='border-top:4px solid {color};'>
+                <div class='val' style='color:{color};'>{val}</div>
+                <div class='lbl'>{lbl}</div>
+                <div style='font-size:0.72rem; color:#94a3b8;'>Random Forest</div>
+            </div>""", unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # ── Model comparison table ────────────────────────────────────────────────
+    st.markdown('<div class="card">', unsafe_allow_html=True)
+    st.markdown('<div class="sec-head">🤖 All Models Comparison</div>',
+                unsafe_allow_html=True)
+
+    comparison_data = {
+        "Model"          : ["Logistic Regression", "Decision Tree",
+                             "Random Forest ⭐", "XGBoost"],
+        "Accuracy"       : ["79.80%", "74.75%", "81.30%", "79.80%"],
+        "Precision"      : ["77.91%", "76.54%", "84.00%", "78.57%"],
+        "Recall"         : ["98.53%", "91.18%", "92.65%", "97.06%"],
+        "F1 Score"       : ["87.01%", "83.22%", "88.11%", "86.84%"],
+        "Macro F1"       : ["70.78%", "66.10%", "78.60%", "71.68%"],
+        "Best Model"     : ["", "", "✅ Selected", ""],
+    }
+    df_comp = pd.DataFrame(comparison_data)
+    st.dataframe(
+        df_comp,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Best Model": st.column_config.TextColumn("Best Model", width="small"),
+        }
+    )
+    st.markdown("*⭐ Random Forest selected as best model by GridSearchCV*",
+                unsafe_allow_html=False)
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    # ── Feature importance ────────────────────────────────────────────────────
+    st.markdown('<div class="card">', unsafe_allow_html=True)
+    st.markdown('<div class="sec-head">🎯 Top 10 Feature Importances</div>',
+                unsafe_allow_html=True)
+
+    feat_data = {
+        "Feature"   : ["Credit History", "Loan Amount", "Property: Semiurban",
+                        "Applicant Income", "Co-Applicant Income",
+                        "Property: Rural", "Married (No)", "Education: Not Grad",
+                        "Married (Yes)", "Education: Graduate"],
+        "Importance": [9.80, 4.16, 3.95, 3.62, 3.21,
+                       1.97, 1.89, 1.76, 1.61, 1.55],
+    }
+    df_feat = pd.DataFrame(feat_data)
+    st.bar_chart(df_feat.set_index("Feature"), height=320)
+
+    st.markdown("""
+    > 📌 **Credit History** is the single most important feature (9.80%).
+    > Good repayment history strongly increases approval chances.
+    """)
+    st.markdown('</div>', unsafe_allow_html=True)
+
+    # ── Confusion matrix summary ──────────────────────────────────────────────
+    left2, right2 = st.columns(2)
+    with left2:
+        st.markdown('<div class="card">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">🧮 Confusion Matrix (Test Set)</div>',
+                    unsafe_allow_html=True)
+        cm_data = pd.DataFrame(
+            {"Predicted Approved": [63, 5], "Predicted Rejected": [16, 15]},
+            index=["Actual Approved", "Actual Rejected"]
+        )
+        st.dataframe(cm_data, use_container_width=True)
+        st.caption("Test set: 99 samples (80/20 split, random_state=42)")
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with right2:
+        st.markdown('<div class="card">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">⚙️ Model Configuration</div>',
+                    unsafe_allow_html=True)
+        config_items = [
+            ("Algorithm",        "Random Forest Classifier"),
+            ("n_estimators",     "300 trees"),
+            ("max_depth",        "10"),
+            ("class_weight",     "balanced"),
+            ("criterion",        "gini"),
+            ("max_features",     "sqrt"),
+            ("Tuning method",    "GridSearchCV"),
+            ("Preprocessing",    "SimpleImputer + OneHotEncoder"),
+            ("Train/Test split", "80% / 20%"),
+            ("random_state",     "42"),
+        ]
+        for k, v in config_items:
+            st.markdown(f"""
+            <div style='display:flex; justify-content:space-between;
+                        padding:5px 0; border-bottom:1px solid #f1f5f9;
+                        font-size:0.86rem;'>
+                <span style='color:#64748b;'>{k}</span>
+                <span style='font-weight:600; color:#1e3a5f;'>{v}</span>
+            </div>""", unsafe_allow_html=True)
+        st.markdown('</div>', unsafe_allow_html=True)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PAGE 3 — ABOUT
+# ─────────────────────────────────────────────────────────────────────────────
+elif "ℹ️" in page:
+
+    st.markdown("""
+    <div style='background:linear-gradient(135deg,#1a2b4a,#2563eb);
+                border-radius:16px; padding:28px 32px; margin-bottom:24px;'>
+        <h1 style='color:#fff; margin:0; font-size:2rem;'>ℹ️ About This Project</h1>
+        <p style='color:#93c5fd; margin:8px 0 0 0;'>
+            A 30-day Machine Learning project — Loan Approval Prediction System.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    left3, right3 = st.columns([3, 2])
+
+    with left3:
+        # Project overview
+        st.markdown('<div class="card card-blue">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">🎯 Project Overview</div>',
+                    unsafe_allow_html=True)
+        st.markdown("""
+        This project builds a **Machine Learning-based Loan Approval System**
+        that predicts whether a loan application will be approved or rejected
+        based on applicant details.
+
+        The system was built over **30 days**, progressively covering:
+
+        - 📂 **Days 1–7** — Dataset exploration, Python fundamentals, EDA
+        - 🤖 **Days 8–14** — Classification models, hyperparameter tuning
+        - 📊 **Days 15–16** — Evaluation metrics, feature importance
+        - 🔧 **Days 17–21** — ML pipeline, preprocessing integration
+        - 🌐 **Days 22–25** — Streamlit web application
+        - ✅ **Days 26–30** — Testing, documentation, deployment
+        """)
+        st.markdown('</div>', unsafe_allow_html=True)
+
+        # ML pipeline
+        st.markdown('<div class="card card-gold">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">🔄 ML Pipeline Flow</div>',
+                    unsafe_allow_html=True)
+        steps = [
+            ("1", "Raw Input",          "11 applicant features entered in the form"),
+            ("2", "SimpleImputer",      "Fills any missing values using median/mode"),
+            ("3", "OneHotEncoder",      "Converts categories into 20 numeric features"),
+            ("4", "Random Forest",      "300 decision trees vote on the outcome"),
+            ("5", "Prediction Output",  "Approved (1) or Rejected (0) + probability"),
+        ]
+        for num, title, desc in steps:
+            st.markdown(f"""
+            <div style='display:flex; align-items:flex-start; margin-bottom:12px;'>
+                <div style='background:#2563eb; color:#fff; border-radius:50%;
+                            width:28px; height:28px; display:flex; align-items:center;
+                            justify-content:center; font-weight:700; font-size:0.85rem;
+                            flex-shrink:0; margin-right:14px; margin-top:2px;'>{num}</div>
+                <div>
+                    <div style='font-weight:700; color:#1e3a5f; font-size:0.92rem;'>{title}</div>
+                    <div style='color:#64748b; font-size:0.82rem;'>{desc}</div>
+                </div>
+            </div>""", unsafe_allow_html=True)
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with right3:
+        # Input features reference
+        st.markdown('<div class="card">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">📋 Input Features</div>',
+                    unsafe_allow_html=True)
+        features = [
+            ("Gender",             "Male / Female"),
+            ("Married",            "Yes / No"),
+            ("Dependents",         "0, 1, 2, 3+"),
+            ("Education",          "Graduate / Not Graduate"),
+            ("Self Employed",      "Yes / No"),
+            ("Applicant Income",   "Monthly ₹"),
+            ("Co-Appl. Income",    "Monthly ₹"),
+            ("Loan Amount",        "₹ thousands"),
+            ("Loan Term",          "Months"),
+            ("Credit History",     "1.0 / 0.0"),
+            ("Property Area",      "Urban/Semiurban/Rural"),
+        ]
+        for i, (feat, ftype) in enumerate(features, 1):
+            st.markdown(f"""
+            <div style='display:flex; justify-content:space-between;
+                        padding:5px 0; border-bottom:1px solid #f1f5f9;
+                        font-size:0.84rem;'>
+                <span style='color:#374151;'><b>{i}.</b> {feat}</span>
+                <span style='color:#2563eb; font-weight:600;'>{ftype}</span>
+            </div>""", unsafe_allow_html=True)
+        st.markdown('</div>', unsafe_allow_html=True)
+
+        # Dataset info
+        st.markdown('<div class="card" style="margin-top:0;">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">🗂️ Dataset</div>', unsafe_allow_html=True)
+        dataset_info = [
+            ("Source",        "loan_train.csv"),
+            ("Total rows",    "614 applicants"),
+            ("Train split",   "491 rows (80%)"),
+            ("Test split",    "123 rows (20%)"),
+            ("Target",        "Loan_Status (Y/N)"),
+            ("Approved",      "~68% of dataset"),
+            ("Rejected",      "~32% of dataset"),
+        ]
+        for k, v in dataset_info:
+            st.markdown(f"""
+            <div style='display:flex; justify-content:space-between;
+                        padding:5px 0; border-bottom:1px solid #f1f5f9;
+                        font-size:0.84rem;'>
+                <span style='color:#64748b;'>{k}</span>
+                <span style='font-weight:600; color:#1e3a5f;'>{v}</span>
+            </div>""", unsafe_allow_html=True)
+        st.markdown('</div>', unsafe_allow_html=True)
+
+        # How to run
+        st.markdown('<div class="card card-green">', unsafe_allow_html=True)
+        st.markdown('<div class="sec-head">▶️ How to Run</div>',
+                    unsafe_allow_html=True)
+        st.code("python -m streamlit run app.py", language="bash")
+        st.caption("Opens at http://localhost:8501")
+        st.markdown('</div>', unsafe_allow_html=True)
+
+
+# ── Footer ────────────────────────────────────────────────────────────────────
+st.markdown("""
+<div style='text-align:center; color:#94a3b8; font-size:0.78rem;
+            padding:24px 0 8px 0; border-top:1px solid #e2e8f0; margin-top:24px;'>
+    Loan Approval Prediction System &nbsp;·&nbsp;
+    Random Forest Classifier &nbsp;·&nbsp;
+    Accuracy: 81.30% &nbsp;·&nbsp;
+    Built with Streamlit 🎈
+</div>
+""", unsafe_allow_html=True)
