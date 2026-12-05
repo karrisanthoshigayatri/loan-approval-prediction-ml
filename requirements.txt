@@ -7,3 +7,4 @@ jupyter
 notebook
 streamlit
 joblib
+shap
