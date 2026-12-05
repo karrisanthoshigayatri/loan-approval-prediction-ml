@@ -1,0 +1,6 @@
+Applicant_ID,Predicted_Status,Approval_Probability,Risk_Category
+Applicant_1,1,73.66666666666667,Low Risk
+Applicant_2,1,89.0,Low Risk
+Applicant_3,0,19.666666666666664,High Risk
+Applicant_4,1,73.66666666666667,Low Risk
+Applicant_5,1,87.0,Low Risk

@@ -1,0 +1,152 @@
+{
+  "pipeline_artifact": "models\\loan_approval_pipeline.pkl",
+  "preprocessor_artifact": "models\\preprocessor.pkl",
+  "classifier_artifact": "models\\best_loan_model.pkl",
+  "steps": [
+    {
+      "name": "preprocessor",
+      "estimator_type": "ColumnTransformer"
+    },
+    {
+      "name": "feature_names",
+      "estimator_type": "FunctionTransformer"
+    },
+    {
+      "name": "classifier",
+      "estimator_type": "RandomForestClassifier"
+    }
+  ],
+  "raw_input_features": [
+    "Gender",
+    "Married",
+    "Dependents",
+    "Education",
+    "Self_Employed",
+    "ApplicantIncome",
+    "CoapplicantIncome",
+    "LoanAmount",
+    "Loan_Amount_Term",
+    "Credit_History",
+    "Property_Area"
+  ],
+  "transformed_features": [
+    "num__ApplicantIncome",
+    "num__CoapplicantIncome",
+    "num__LoanAmount",
+    "num__Loan_Amount_Term",
+    "num__Credit_History",
+    "cat__Gender_Female",
+    "cat__Gender_Male",
+    "cat__Married_No",
+    "cat__Married_Yes",
+    "cat__Dependents_0",
+    "cat__Dependents_1",
+    "cat__Dependents_2",
+    "cat__Dependents_3+",
+    "cat__Education_Graduate",
+    "cat__Education_Not Graduate",
+    "cat__Self_Employed_No",
+    "cat__Self_Employed_Yes",
+    "cat__Property_Area_Rural",
+    "cat__Property_Area_Semiurban",
+    "cat__Property_Area_Urban"
+  ],
+  "class_labels": [
+    0,
+    1
+  ],
+  "preprocessing_transformers": [
+    {
+      "name": "num",
+      "transformer_type": "Pipeline",
+      "input_columns": [
+        "ApplicantIncome",
+        "CoapplicantIncome",
+        "LoanAmount",
+        "Loan_Amount_Term",
+        "Credit_History"
+      ],
+      "steps": [
+        {
+          "name": "imputer",
+          "estimator_type": "SimpleImputer"
+        }
+      ]
+    },
+    {
+      "name": "cat",
+      "transformer_type": "Pipeline",
+      "input_columns": [
+        "Gender",
+        "Married",
+        "Dependents",
+        "Education",
+        "Self_Employed",
+        "Property_Area"
+      ],
+      "steps": [
+        {
+          "name": "imputer",
+          "estimator_type": "SimpleImputer"
+        },
+        {
+          "name": "encoder",
+          "estimator_type": "OneHotEncoder",
+          "fitted_categories": [
+            [
+              "Female",
+              "Male"
+            ],
+            [
+              "No",
+              "Yes"
+            ],
+            [
+              "0",
+              "1",
+              "2",
+              "3+"
+            ],
+            [
+              "Graduate",
+              "Not Graduate"
+            ],
+            [
+              "No",
+              "Yes"
+            ],
+            [
+              "Rural",
+              "Semiurban",
+              "Urban"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "scaler": "Not present in the saved preprocessor.",
+  "classifier_parameters": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": "balanced",
+    "criterion": "gini",
+    "max_depth": 10,
+    "max_features": "sqrt",
+    "max_leaf_nodes": null,
+    "max_samples": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "monotonic_cst": null,
+    "n_estimators": 300,
+    "n_jobs": null,
+    "oob_score": false,
+    "random_state": 42,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "retrained_classifier": false,
+  "refitted_preprocessor": false
+}

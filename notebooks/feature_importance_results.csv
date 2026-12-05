@@ -1,0 +1,21 @@
+Feature,Importance
+num__Credit_History,0.098011209315376
+num__LoanAmount,0.04164973344556678
+cat__Property_Area_Semiurban,0.03951933221099887
+num__ApplicantIncome,0.036234399551066235
+num__CoapplicantIncome,0.03205106621773289
+cat__Property_Area_Rural,0.019677497194163857
+cat__Married_No,0.01885679012345681
+cat__Education_Not Graduate,0.017644135802469145
+cat__Married_Yes,0.016096506734006748
+cat__Education_Graduate,0.015506481481481474
+cat__Dependents_0,0.011947713243546577
+num__Loan_Amount_Term,0.01162285353535353
+cat__Property_Area_Urban,0.009378100448933788
+cat__Dependents_2,0.007028591470258114
+cat__Gender_Female,0.005418209876543214
+cat__Gender_Male,0.005334287317620646
+cat__Dependents_1,0.005107589786756455
+cat__Self_Employed_Yes,0.003216105499438836
+cat__Self_Employed_No,0.003123849607182934
+cat__Dependents_3+,0.002779391133557804
