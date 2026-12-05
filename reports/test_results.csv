@@ -1,0 +1,51 @@
+Test_ID,Category,Description,Status,Detail
+T01,Valid Inputs,"Standard male applicant, good profile",PASS ✅,Approved  |  Approval: 65.7%  Rejection: 34.3%
+T02,Valid Inputs,"Female applicant, graduate, semiurban",PASS ✅,Approved  |  Approval: 67.2%  Rejection: 32.8%
+T03,Valid Inputs,"Married couple, 2 dependents, rural",PASS ✅,Approved  |  Approval: 68.4%  Rejection: 31.6%
+T04,Valid Inputs,"Self-employed graduate, urban, long term",PASS ✅,Approved  |  Approval: 71.3%  Rejection: 28.7%
+T05,Valid Inputs,"Not graduate, semiurban, good credit",PASS ✅,Approved  |  Approval: 72.0%  Rejection: 28.0%
+T06,Low Income,"Very low income (₹500), no co-applicant",PASS ✅,Approved  |  Approval: 67.1%
+T07,Low Income,"Low income (₹1500), small loan",PASS ✅,Approved  |  Approval: 69.3%
+T08,Low Income,"Low income (₹2000), bad credit",PASS ✅,Rejected  |  Approval: 14.5%
+T09,Low Income,"Minimum income, 3+ dependents",PASS ✅,Approved  |  Approval: 72.7%
+T10,High Income,"High income (₹50,000), large loan",PASS ✅,Approved  |  Approval: 67.7%
+T11,High Income,"Very high income (₹200,000)",PASS ✅,Approved  |  Approval: 61.4%
+T12,High Income,"High income, self-employed, bad credit",PASS ✅,Rejected  |  Approval: 27.3%
+T13,High Income,"High income (₹100,000), short term",PASS ✅,Approved  |  Approval: 76.0%
+T14,With Credit History,"Good credit, graduate, urban",PASS ✅,Approved  |  Approval: 65.7%  (Credit boosted approval ✓)
+T15,With Credit History,"Good credit, not graduate, rural",PASS ✅,Rejected  |  Approval: 40.5%  (Low approval despite good credit)
+T16,With Credit History,"Good credit, low income — credit should still help",PASS ✅,Approved  |  Approval: 75.1%  (Credit boosted approval ✓)
+T17,With Credit History,"Good credit, female, 3+ dependents",PASS ✅,Approved  |  Approval: 71.2%  (Credit boosted approval ✓)
+T18,Without Credit History,"No credit history, otherwise strong profile",PASS ✅,Rejected  |  Approval: 13.6%  (Bad credit correctly penalised ✓)
+T19,Without Credit History,"No credit history, low income",PASS ✅,Rejected  |  Approval: 14.1%  (Bad credit correctly penalised ✓)
+T20,Without Credit History,"No credit history, not graduate, rural",PASS ✅,Rejected  |  Approval: 9.1%  (Bad credit correctly penalised ✓)
+T21,Without Credit History,"No credit history, 3+ dependents",PASS ✅,Rejected  |  Approval: 35.9%  (Bad credit correctly penalised ✓)
+T22,Property Area,Property area: Rural,PASS ✅,Approved  |  Approval: 64.9%
+T23,Property Area,Property area: Semiurban,PASS ✅,Approved  |  Approval: 81.3%
+T24,Property Area,Property area: Urban,PASS ✅,Approved  |  Approval: 65.7%
+T25,Property Area,"All 3 areas produce valid, different probabilities",PASS ✅,Rural:64.9%  Semi:81.3%  Urban:65.7%
+T26,Missing Values,NaN ApplicantIncome — imputer should fill it,PASS ✅,Imputer handled NaN → Approved  Approval: 68.7%
+T27,Missing Values,NaN Gender — imputer should fill it,PASS ✅,Imputer handled NaN → Approved  Approval: 65.7%
+T28,Missing Values,NaN Credit_History — imputer should fill it,PASS ✅,Imputer handled NaN → Approved  Approval: 65.7%
+T29,Missing Values,All numerical fields NaN — all filled by imputer,PASS ✅,All NaN handled → Approved  Approval: 76.4%
+T30,Invalid Inputs,Unknown Gender value — OHE handle_unknown=ignore,PASS ✅,Unknown category handled → Approved  Approval: 67.7%
+T31,Invalid Inputs,Unknown Property_Area — OHE handle_unknown=ignore,PASS ✅,Unknown area handled → Approved  Approval: 69.8%
+T32,Invalid Inputs,Negative ApplicantIncome — pipeline processes it,PASS ✅,Processed (validation is app.py's job) → Approved
+T33,Invalid Inputs,Zero LoanAmount — pipeline handles it,PASS ✅,→ Approved  Approval: 64.5%
+T34,Invalid Inputs,Wrong column name raises error,PASS ✅,ValueError raised — app.py catches this correctly
+T35,Invalid Inputs,Empty DataFrame raises error,PASS ✅,TypeError raised — handled by app.py
+T36,Model Loading,Pipeline file exists on disk,PASS ✅,C:\Users\Santhoshi Gayatri\loan approval prediction system\Loan-Approval-Prediction\models\loan_approval_pipeline.pkl
+T37,Model Loading,Pipeline loaded without errors,PASS ✅,Type: Pipeline
+T38,Model Loading,"Pipeline has correct steps ['preprocessor', 'feature_names', 'classifier']",PASS ✅,"Found: ['preprocessor', 'feature_names', 'classifier']"
+T39,Model Loading,Classifier is RandomForestClassifier,PASS ✅,Found: RandomForestClassifier
+T40,Model Loading,Missing model file handled gracefully,PASS ✅,File absent — app.py shows error banner
+T41,Model Loading,Corrupt model file raises error,PASS ✅,IndexError raised — app.py catches this
+T42,Prediction Function,predict() returns 0 or 1,PASS ✅,Returned: 1
+T43,Prediction Function,predict_proba() returns two values,PASS ✅,Values: [0.34294271 0.65705729]
+T44,Prediction Function,Probabilities sum to 1.0,PASS ✅,Sum: 1.00000000
+T45,Prediction Function,"All probabilities in range [0, 1]",PASS ✅,P(Rejected)=0.3429  P(Approved)=0.6571
+T46,Prediction Function,"Label maps correctly (0=Rejected, 1=Approved)",PASS ✅,pred=1 → Approved
+T47,Prediction Function,Good credit gives higher approval probability than bad credit,PASS ✅,Good: 65.7%  Bad: 13.6%
+T48,Prediction Function,High income gives higher approval probability than low income,PASS ✅,High: 69.3%  Low: 67.3%
+T49,Prediction Function,Preprocessor outputs exactly 20 features (matches training),PASS ✅,Got 20 features
+T50,Prediction Function,Transformed feature names match training order exactly,PASS ✅,Match: True  Count: 20/20

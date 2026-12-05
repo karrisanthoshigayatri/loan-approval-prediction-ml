@@ -1,0 +1,31 @@
+=================================================================
+  LOAN APPROVAL PREDICTION SYSTEM — TEST SUMMARY
+  Run date : 2026-12-05 17:03:52
+=================================================================
+  Total tests  : 50
+  Passed  ✅   : 50
+  Failed  ❌   : 0
+  Skipped ⚠️   : 0
+  Pass rate    : 100.0%
+=================================================================
+
+  RESULTS BY CATEGORY
+-----------------------------------------------------------------
+  High Income                    4/4 passed
+  Invalid Inputs                 6/6 passed
+  Low Income                     4/4 passed
+  Missing Values                 4/4 passed
+  Model Loading                  6/6 passed
+  Prediction Function            9/9 passed
+  Property Area                  4/4 passed
+  Valid Inputs                   5/5 passed
+  With Credit History            4/4 passed
+  Without Credit History         4/4 passed
+
+-----------------------------------------------------------------
+
+  FAILED TESTS
+-----------------------------------------------------------------
+  No failures — all tests passed!
+
+=================================================================
